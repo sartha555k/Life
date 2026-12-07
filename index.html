@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A personal clock for the time you’ve lived and the time you imagine ahead.">
+  <title>The Life Clock</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600;700&display=swap">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f7f5f4;
+      --surface: #fdfbfa;
+      --panel: #f2edf5;
+      --ink: #25192d;
+      --muted: #65586c;
+      --line: #ded4e1;
+      --accent: #714c86;
+      --accent-ink: #ffffff;
+      --dot: #dcd3df;
+      --soft: #eae1ef;
+      --error: #963b55;
+      --serif: 'Cormorant Garamond', Baskerville, Georgia, serif;
+      --sans: 'DM Sans', system-ui, sans-serif;
+    }
+
+    :root[data-theme=dark] {
+      color-scheme: dark;
+      --paper: #1b1520;
+      --surface: #241b2a;
+      --panel: #2b2033;
+      --ink: #f4eaf4;
+      --muted: #c7b6cc;
+      --line: #493851;
+      --accent: #d3addf;
+      --accent-ink: #2b1c31;
+      --dot: #48394e;
+      --soft: #392a42;
+      --error: #f1a4b9;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { background: var(--paper); }
+    body {
+      min-width: 0;
+      min-height: 100vh;
+      margin: 0;
+      background: radial-gradient(circle, var(--dot) .8px, transparent 1px) center / 21px 21px;
+      color: var(--ink);
+      font: 400 1rem/1.5 var(--sans);
+    }
+    ::selection { color: var(--accent-ink); background: var(--accent); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    svg { display: block; flex: none; }
+    .site-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: min(100% - 64px, 1296px);
+      margin-inline: auto;
+      min-height: 82px;
+      border-bottom: 1px solid var(--line);
+    }
+    .wordmark {
+      font: 700 1.15rem/1.2 var(--sans);
+      letter-spacing: -.025em;
+    }
+    .theme {
+      width: 46px;
+      height: 46px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      color: var(--ink);
+      background: var(--surface);
+      transition: background-color .2s, border-color .2s;
+    }
+    .theme:hover, .date-trigger:hover { border-color: var(--accent); }
+    .theme:hover { background: var(--soft); }
+    [data-theme=dark] .moon, [data-theme=light] .sun { display: none; }
+    .shell { display: grid; width: min(100% - 48px, 900px); margin: 0 auto; }
+    .entry, .hero { grid-area: 1 / 1; align-self: start; }
+    .intro { margin: clamp(2.5rem, 6vh, 4.1rem) auto 2.05rem; text-align: center; }
+    .emblem { width: min(100%, 234px); margin: 0 auto .65rem; color: var(--accent); }
+    h1 {
+      margin: 0;
+      font: 500 clamp(3.65rem, 8vw, 6rem)/.98 var(--serif);
+      letter-spacing: -.035em;
+      text-wrap: balance;
+    }
+    h1 em { color: var(--accent); font-weight: 500; white-space: nowrap; }
+    .intro p { margin: 1rem auto 0; color: var(--muted); text-wrap: pretty; }
+    .modes {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: min(100%, 324px);
+      margin: 0 auto 1.5rem;
+      padding: 4px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+    }
+    .modes::before {
+      content: '';
+      position: absolute;
+      inset: 4px auto 4px 4px;
+      width: calc(50% - 4px);
+      border-radius: 24px;
+      background: var(--ink);
+      transition: transform .36s cubic-bezier(.22, 1, .36, 1);
+    }
+    .modes[data-mode=left]::before { transform: translateX(100%); }
+    .modes button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .48rem;
+      isolation: isolate;
+      min-height: 43px;
+      padding: .28rem;
+      border: 0;
+      border-radius: 24px;
+      color: var(--muted);
+      background: transparent;
+      font-size: .9rem;
+      font-weight: 700;
+      transition: color .22s;
+    }
+    .modes button:hover { color: var(--ink); }
+    .modes button[aria-pressed=true] { color: var(--paper); }
+    .clock {
+      position: relative;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+    }
+    .clock::before, .clock::after {
+      content: '';
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      pointer-events: none;
+    }
+    .clock::before { top: 12px; left: 12px; border-top: 1px solid var(--accent); border-left: 1px solid var(--accent); border-radius: 4px 0 0; }
+    .clock::after { bottom: 12px; right: 12px; border-bottom: 1px solid var(--accent); border-right: 1px solid var(--accent); border-radius: 0 0 4px; }
+    .clock-header { padding: 1.25rem 1.25rem 0; text-align: center; }
+    .clock-header h2 { margin: 0; font: 600 1.75rem/1.15 var(--serif); }
+    .units { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 1rem 1.75rem 1.45rem; }
+    .unit { display: flex; flex-direction: column; align-items: center; padding: 0 .2rem .38rem; }
+    .unit + .unit { border-left: 1px solid var(--line); }
+    .number {
+      display: block;
+      color: var(--ink);
+      font: 600 clamp(2.2rem, 6.15vw, 4.85rem)/1 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+      letter-spacing: -.035em;
+    }
+    .unit:last-child .number { color: var(--accent); }
+    .units[data-empty=true] .number { color: var(--accent); opacity: .64; }
+    .unit-label { margin-top: .5rem; color: var(--muted); font-size: .875rem; font-weight: 600; }
+    .clock-foot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .55rem;
+      min-height: 45px;
+      padding: .55rem 1.65rem;
+      border-top: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--muted);
+      font-size: .875rem;
+      text-align: center;
+    }
+    .clock-foot svg { color: var(--accent); }
+    .entry {
+      width: min(100%, 535px);
+      margin: clamp(2.5rem, 12vh, 7rem) auto 0;
+      text-align: center;
+    }
+    .entry-card {
+      padding: clamp(1.35rem, 5vw, 2.6rem);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+    .entry-icon {
+      display: grid;
+      place-items: center;
+      width: 50px;
+      height: 50px;
+      margin: 0 auto 1rem;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: var(--panel);
+      color: var(--accent);
+    }
+    .entry h1 { font-size: clamp(2.7rem, 6.2vw, 4.4rem); text-wrap: initial; }
+    .entry-copy { margin: .82rem 0 1.45rem; color: var(--muted); text-wrap: pretty; }
+    .date-form { max-width: 330px; margin-inline: auto; text-align: left; }
+    .date-label { display: block; margin-bottom: .4rem; font-size: .875rem; font-weight: 700; }
+    .date-controls { display: flex; flex-wrap: wrap; gap: .55rem; }
+    .hero { padding-bottom: 2rem; }
+    .hero h1:focus { outline: none; }
+    .date-trigger {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: space-between;
+      gap: .35rem;
+      min-width: 9rem;
+      min-height: 45px;
+      padding: .55rem .7rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      color: var(--muted);
+      font-size: .9rem;
+      text-align: left;
+    }
+    .date-trigger[data-selected=true] { color: var(--ink); }
+    .date-trigger[aria-expanded=true] { border-color: var(--accent); background: var(--soft); }
+    .date-trigger[aria-invalid=true] { border-color: var(--error); }
+    .date-trigger svg { color: var(--accent); }
+
+    .calendar {
+      position: fixed;
+      z-index: 3;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: .85rem;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 12px 28px #1b122a30;
+      animation: calendar-in .24s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    @keyframes calendar-in {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .calendar-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .3rem;
+      padding-bottom: .7rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .calendar-month, .calendar-year, .calendar-nav, .calendar-day, .month-option {
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ink);
+    }
+    .calendar-month {
+      display: flex;
+      align-items: center;
+      gap: .25rem;
+      min-height: 40px;
+      padding: .15rem .24rem;
+      font: 600 clamp(1.14rem, 5vw, 1.52rem)/1 var(--serif);
+    }
+    .calendar-year {
+      width: 3.45rem;
+      min-height: 36px;
+      padding: .2rem;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      caret-color: var(--accent);
+      font-size: .875rem;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+    .calendar-arrows { display: flex; gap: .25rem; margin-inline-start: auto; }
+    .calendar-nav {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      color: var(--accent);
+    }
+    .calendar-month:hover, .calendar-nav:not(:disabled):hover,
+    .calendar-day:not(:disabled):hover, .month-option:not(:disabled):hover {
+      background: var(--soft);
+    }
+    .calendar-nav:disabled, .calendar-day:disabled, .month-option:disabled {
+      opacity: .44;
+      cursor: default;
+    }
+    .calendar-week, .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .calendar-week {
+      padding: .6rem 0 .2rem;
+      color: var(--muted);
+      font-size: .75rem;
+      font-weight: 700;
+      text-align: center;
+    }
+    .calendar-day {
+      min-width: 0;
+      min-height: 42px;
+      padding: 0;
+      font-size: .875rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .calendar-day[tabindex="0"]:not([aria-pressed=true]) {
+      background: var(--panel);
+      box-shadow: inset 0 0 0 1px var(--line);
+    }
+    .calendar :is(.calendar-day, .month-option)[aria-pressed=true] {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+    .calendar :focus-visible { outline-offset: -2px; }
+    .calendar :is(.calendar-day, .month-option)[aria-pressed=true]:focus-visible {
+      outline-color: var(--accent-ink);
+    }
+    .calendar-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; padding-top: .65rem; }
+    .month-option { min-height: 44px; padding: .25rem; font-size: .875rem; font-weight: 600; }
+    .action {
+      min-height: 45px;
+      padding: .55rem .92rem;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: .9rem;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: opacity .2s;
+    }
+    .action:hover { opacity: .86; }
+    .form-error { margin: .5rem 0 0; color: var(--error); font-size: .875rem; }
+    .footer {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: .5rem;
+      margin: 1.65rem 0 0;
+      padding-bottom: 1.35rem;
+      color: var(--muted);
+      font-size: .8125rem;
+      text-align: center;
+    }
+    .footer svg { color: var(--accent); }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+    ::view-transition-new(root) { z-index: 2; }
+    ::view-transition-old(root) { z-index: 1; }
+
+    @media (max-width: 680px) {
+      .site-header { width: calc(100% - 36px); min-height: 66px; }
+      .shell { width: calc(100% - 36px); }
+      .intro { margin: 2.15rem auto 1.55rem; }
+      .intro p { max-width: 27rem; margin-top: .8rem; }
+      .modes { margin-bottom: 1.1rem; }
+      .units { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: .8rem 1.08rem 1.15rem; row-gap: .65rem; }
+      .unit:nth-child(4) { border-left: 0; }
+      .unit:nth-child(n+4) { padding-top: .55rem; border-top: 1px solid var(--line); }
+      .number { font-size: clamp(2.75rem, 12vw, 4.25rem); }
+    }
+    @media (max-width: 350px) {
+      h1 { font-size: 3.05rem; }
+      .site-header, .shell { width: calc(100% - 24px); }
+      .clock-foot { padding-inline: 1rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wordmark">The Life Clock</div>
+    <button class="theme" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">
+      <svg class="moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20.8 14.5A9.1 9.1 0 0 1 9.5 3.2a9.1 9.1 0 1 0 11.3 11.3Z" stroke-linejoin="round"/></svg>
+      <svg class="sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+
+  <main class="shell">
+    <section class="entry" aria-labelledby="entry-title">
+      <div class="entry-card">
+        <div class="entry-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10.5h16m-12 4h2m4 0h2"/></svg>
+        </div>
+        <h1 id="entry-title">Enter your <em>birth date.</em></h1>
+        <p class="entry-copy">See how much time you’ve spent on Earth.</p>
+        <form class="date-form" novalidate>
+          <span class="date-label" id="birth-label">Date of birth</span>
+          <div class="date-controls">
+            <button class="date-trigger" id="birth-date" type="button" aria-labelledby="birth-label birth-value" aria-describedby="date-error" aria-controls="birth-calendar" aria-expanded="false">
+              <span id="birth-value">Choose a date</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10.5h16m-12 4h2m4 0h2"/></svg>
+            </button>
+            <button class="action" type="submit">Continue</button>
+          </div>
+          <div class="calendar" id="birth-calendar" role="group" aria-label="Birth date calendar" hidden>
+            <div class="calendar-header">
+              <button class="calendar-month" id="calendar-month" type="button" aria-controls="calendar-months" aria-expanded="false">
+                <span id="calendar-month-name">January</span>
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+              </button>
+              <input class="calendar-year" id="calendar-year" type="text" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Calendar year" title="Jump to a year">
+              <div class="calendar-arrows">
+                <button class="calendar-nav" id="calendar-prev" type="button" aria-label="Previous month">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 4.5-3.5 3.5 3.5 3.5"/></svg>
+                </button>
+                <button class="calendar-nav" id="calendar-next" type="button" aria-label="Next month">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.5 4.5 3.5 3.5-3.5 3.5"/></svg>
+                </button>
+              </div>
+            </div>
+            <div id="calendar-date-view">
+              <div class="calendar-week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+              <div class="calendar-days" id="calendar-days" role="group" aria-label="Days"></div>
+            </div>
+            <div class="calendar-months" id="calendar-months" role="group" aria-label="Choose a month" hidden></div>
+          </div>
+          <p id="date-error" class="form-error" role="alert" hidden></p>
+        </form>
+      </div>
+      <footer class="footer">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2m-2.5 2.3v1.9" stroke-linecap="round"/></svg>
+        <span id="privacy">Your birth date is saved in this browser.</span>
+      </footer>
+    </section>
+
+    <div class="hero" hidden>
+      <div class="intro">
+        <svg class="emblem" viewBox="0 0 234 63" fill="none" aria-hidden="true">
+          <path d="M2 31.5h77m76 0h77" stroke="currentColor" opacity=".35"/>
+          <path d="m79 31.5 4-4 4 4-4 4-4-4Zm68 0 4-4 4 4-4 4-4-4Z" fill="currentColor" opacity=".65"/>
+          <circle cx="117" cy="31.5" r="27" stroke="currentColor" opacity=".5"/>
+          <circle cx="117" cy="31.5" r="23.5" stroke="currentColor" opacity=".26"/>
+          <path d="M107 18h20m-20 27h20m-18-27v4c0 4 3 7.2 8 9.5-5 2.3-8 5.5-8 9.5v4m16-27v4c0 4-3 7.2-8 9.5 5 2.3 8 5.5 8 9.5v4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          <path d="m111.5 42 5.5-4 5.5 4h-11Z" fill="currentColor"/>
+          <path d="M117 1v6m0 49v6" stroke="currentColor" stroke-linecap="round"/>
+        </svg>
+        <h1 id="hero-title" tabindex="-1">Your time <em>on Earth.</em></h1>
+        <p>Count the time you’ve lived and see how much might lie ahead.</p>
+      </div>
+
+      <div class="modes" role="group" aria-label="Clock mode" data-mode="lived">
+        <button type="button" data-mode-button="lived" aria-pressed="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+          Time lived
+        </button>
+        <button type="button" data-mode-button="left" aria-pressed="false">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M7 3.5h10m-10 17h10m-8.5-17v2.6c0 2.5 1.4 4.1 3.5 5.9-2.1 1.8-3.5 3.4-3.5 5.9v2.6m7-17v2.6c0 2.5-1.4 4.1-3.5 5.9 2.1 1.8 3.5 3.4 3.5 5.9v2.6"/></svg>
+          Time left
+        </button>
+      </div>
+
+      <section class="clock" aria-labelledby="clock-title">
+        <header class="clock-header"><h2 id="clock-title">Time you’ve lived</h2></header>
+        <div class="units" role="timer" aria-live="off" data-empty="true">
+          <div class="unit"><span class="number">--</span><span class="unit-label">Years</span></div>
+          <div class="unit"><span class="number">--</span><span class="unit-label">Months</span></div>
+          <div class="unit"><span class="number">--</span><span class="unit-label">Days</span></div>
+          <div class="unit"><span class="number">--</span><span class="unit-label">Hours</span></div>
+          <div class="unit"><span class="number">--</span><span class="unit-label">Minutes</span></div>
+          <div class="unit"><span class="number">--</span><span class="unit-label">Seconds</span></div>
+        </div>
+        <div class="clock-foot">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1 8h3.3l1.7-4 3.1 8 1.7-4H15" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="clock-status" role="status">Enter your date of birth to start the clock.</span>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    const root = document.documentElement
+    const theme = document.querySelector('.theme')
+    const modes = document.querySelector('.modes')
+    const modeButtons = [...document.querySelectorAll('[data-mode-button]')]
+    const units = document.querySelector('.units')
+    const numbers = [...document.querySelectorAll('.number')]
+    const clockTitle = document.querySelector('#clock-title')
+    const clockStatus = document.querySelector('#clock-status')
+    const entry = document.querySelector('.entry')
+    const hero = document.querySelector('.hero')
+    const heroTitle = document.querySelector('#hero-title')
+    const dateForm = document.querySelector('.date-form')
+    const dateControls = document.querySelector('.date-controls')
+    const dateTrigger = document.querySelector('#birth-date')
+    const dateValue = document.querySelector('#birth-value')
+    const dateError = document.querySelector('#date-error')
+    const calendar = document.querySelector('#birth-calendar')
+    const calendarMonth = document.querySelector('#calendar-month')
+    const calendarMonthName = document.querySelector('#calendar-month-name')
+    const calendarYear = document.querySelector('#calendar-year')
+    const previousMonth = document.querySelector('#calendar-prev')
+    const nextMonth = document.querySelector('#calendar-next')
+    const dateView = document.querySelector('#calendar-date-view')
+    const calendarDays = document.querySelector('#calendar-days')
+    const calendarMonths = document.querySelector('#calendar-months')
+    const lifespan = 70
+    const dateFormat = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+    const dayFormat = new Intl.DateTimeFormat('en', { dateStyle: 'full' })
+    const monthFormat = new Intl.DateTimeFormat('en', { month: 'long' })
+    const shortMonthFormat = new Intl.DateTimeFormat('en', { month: 'short' })
+
+    function readSetting(key) {
+      try { return localStorage.getItem('life-clock:' + key) } catch { return null }
+    }
+
+    function saveSetting(key, value) {
+      try { localStorage.setItem('life-clock:' + key, value) }
+      catch { document.querySelector('#privacy').textContent = 'This browser is blocking local storage.' }
+    }
+
+    // Construct civil dates without the Date constructor’s special handling of years 1–99.
+    function localDate(year, month, day) {
+      const date = new Date(0)
+      date.setFullYear(year, month, day)
+      date.setHours(0, 0, 0, 0)
+      return date
+    }
+
+    function parseBirthday(value) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return null
+      const [year, month, day] = value.split('-').map(Number)
+      const date = localDate(year, month - 1, day)
+      return year > 0 && date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null
+    }
+
+    function isoDate(date) {
+      return [
+        String(date.getFullYear()).padStart(4, '0'),
+        String(date.getMonth() + 1).padStart(2, '0'),
+        String(date.getDate()).padStart(2, '0')
+      ].join('-')
+    }
+
+    function addMonths(date, count) {
+      const target = localDate(date.getFullYear(), date.getMonth() + count, 1)
+      const end = localDate(target.getFullYear(), target.getMonth() + 1, 0)
+      target.setDate(Math.min(date.getDate(), end.getDate()))
+      target.setHours(date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds())
+      return target
+    }
+
+    function dayIndex(date) {
+      const utc = new Date(0)
+      utc.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate())
+      return utc.getTime() / 86400000
+    }
+
+    function duration(start, end) {
+      let months = (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth()
+      let anchor = addMonths(start, months)
+      if (anchor > end) anchor = addMonths(start, --months)
+
+      let days = dayIndex(end) - dayIndex(anchor)
+      const remainder = new Date(anchor)
+      remainder.setDate(anchor.getDate() + days)
+      if (remainder > end) remainder.setDate(anchor.getDate() + --days)
+
+      const seconds = Math.floor((end - remainder) / 1000)
+      return [Math.floor(months / 12), months % 12, days, Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    }
+
+    function today() {
+      const now = new Date()
+      return localDate(now.getFullYear(), now.getMonth(), now.getDate())
+    }
+
+    let birthday = null
+    const savedBirthday = parseBirthday(readSetting('birthday'))
+    let selectedDate = savedBirthday && savedBirthday <= today() ? savedBirthday : null
+    let calendarDate
+    let calendarOpensBelow
+    let mode = readSetting('mode') === 'left' ? 'left' : 'lived'
+
+    function renderSelectedDate() {
+      dateTrigger.dataset.selected = String(Boolean(selectedDate))
+      dateValue.textContent = selectedDate ? dateFormat.format(selectedDate) : 'Choose a date'
+    }
+
+    function clampCalendarDate(date) {
+      const latest = today()
+      if (date.getFullYear() < 1) return localDate(1, 0, 1)
+      return date > latest ? latest : date
+    }
+
+    function makeCalendarButton(className, value, text, label, isSelected, disabled) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = className
+      button.dataset.value = value
+      button.textContent = text
+      button.setAttribute('aria-label', label)
+      button.setAttribute('aria-pressed', String(isSelected))
+      button.disabled = disabled
+      return button
+    }
+
+    function placeCalendar(reconsiderSide = false) {
+      if (calendar.hidden) return
+
+      const viewport = window.visualViewport
+      const viewportTop = viewport?.offsetTop ?? 0
+      const viewportLeft = viewport?.offsetLeft ?? 0
+      const viewportHeight = viewport?.height ?? document.documentElement.clientHeight
+      const viewportWidth = viewport?.width ?? document.documentElement.clientWidth
+      const gutter = 12
+      const gap = 8
+      const anchor = dateControls.getBoundingClientRect()
+      const width = Math.min(anchor.width, viewportWidth - gutter * 2)
+      const left = Math.max(viewportLeft + gutter, Math.min(anchor.left, viewportLeft + viewportWidth - width - gutter))
+
+      calendar.style.width = width + 'px'
+      calendar.style.left = left + 'px'
+
+      const topEdge = viewportTop + gutter
+      const bottomEdge = viewportTop + viewportHeight - gutter
+      const belowTop = Math.max(topEdge, anchor.bottom + gap)
+      const aboveBottom = Math.min(bottomEdge, anchor.top - gap)
+      const below = Math.max(0, bottomEdge - belowTop)
+      const above = Math.max(0, aboveBottom - topEdge)
+      const naturalHeight = calendar.scrollHeight + calendar.offsetHeight - calendar.clientHeight
+      if (calendarOpensBelow === undefined || reconsiderSide) {
+        calendarOpensBelow = below >= naturalHeight || below >= above
+      }
+      const available = calendarOpensBelow ? below : above
+
+      calendar.style.maxHeight = available + 'px'
+      calendar.style.top = (calendarOpensBelow ? belowTop : aboveBottom - Math.min(available, naturalHeight)) + 'px'
+    }
+
+    function placeCalendarAfterViewportChange() {
+      placeCalendar(true)
+    }
+
+    window.addEventListener('resize', placeCalendarAfterViewportChange)
+    window.addEventListener('scroll', placeCalendarAfterViewportChange, { passive: true })
+    window.visualViewport?.addEventListener('resize', placeCalendarAfterViewportChange)
+    window.visualViewport?.addEventListener('scroll', placeCalendarAfterViewportChange, { passive: true })
+
+    function renderCalendar() {
+      const year = calendarDate.getFullYear()
+      const month = calendarDate.getMonth()
+      const day = calendarDate.getDate()
+      const latest = today()
+      const first = localDate(year, month, 1)
+      const last = localDate(year, month + 1, 0)
+
+      calendarMonthName.textContent = monthFormat.format(first)
+      calendarYear.value = String(year)
+      previousMonth.disabled = year === 1 && month === 0
+      nextMonth.disabled = localDate(year, month + 1, 1) > latest
+
+      const days = document.createDocumentFragment()
+      for (let offset = 0; offset < first.getDay(); offset++) {
+        days.append(document.createElement('span'))
+      }
+      for (let value = 1; value <= last.getDate(); value++) {
+        const date = localDate(year, month, value)
+        const button = makeCalendarButton(
+          'calendar-day', value, value, dayFormat.format(date), selectedDate?.getTime() === date.getTime(), date > latest
+        )
+        button.tabIndex = value === day ? 0 : -1
+        days.append(button)
+      }
+      calendarDays.replaceChildren(days)
+
+      const months = document.createDocumentFragment()
+      for (let value = 0; value < 12; value++) {
+        const date = localDate(year, value, 1)
+        months.append(makeCalendarButton('month-option', value, shortMonthFormat.format(date), monthFormat.format(date), value === month, date > latest))
+      }
+      calendarMonths.replaceChildren(months)
+      placeCalendar()
+    }
+
+    function focusCalendarDay() {
+      calendarDays.querySelector('[tabindex="0"]').focus()
+    }
+
+    function showCalendarMonths(show) {
+      calendarMonth.setAttribute('aria-expanded', String(show))
+      calendarMonths.hidden = !show
+      dateView.hidden = show
+      placeCalendar()
+    }
+
+    function closeCalendar(restoreFocus = false) {
+      calendar.hidden = true
+      calendarOpensBelow = undefined
+      dateTrigger.setAttribute('aria-expanded', 'false')
+      if (restoreFocus) dateTrigger.focus()
+    }
+
+    function moveCalendar(date, focusDay = false) {
+      calendarDate = clampCalendarDate(date)
+      renderCalendar()
+      if (focusDay) focusCalendarDay()
+    }
+
+    dateTrigger.addEventListener('click', () => {
+      if (!calendar.hidden) {
+        closeCalendar()
+        return
+      }
+      showCalendarMonths(false)
+      calendar.hidden = false
+      dateTrigger.setAttribute('aria-expanded', 'true')
+      moveCalendar(selectedDate ?? localDate(2008, 0, 1), true)
+    })
+
+    dateForm.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || calendar.hidden) return
+      event.preventDefault()
+      closeCalendar(true)
+    })
+
+    document.addEventListener('click', event => {
+      if (!calendar.hidden && !event.composedPath().includes(dateForm)) closeCalendar()
+    })
+
+    calendarMonth.addEventListener('click', () => {
+      const show = calendarMonths.hidden
+      showCalendarMonths(show)
+      if (show) calendarMonths.querySelector('[aria-pressed="true"]').focus()
+    })
+
+    function shiftMonth(count) {
+      showCalendarMonths(false)
+      moveCalendar(addMonths(calendarDate, count))
+    }
+
+    previousMonth.addEventListener('click', () => {
+      shiftMonth(-1)
+      if (previousMonth.disabled) focusCalendarDay()
+    })
+    nextMonth.addEventListener('click', () => {
+      shiftMonth(1)
+      if (nextMonth.disabled) focusCalendarDay()
+    })
+
+    function jumpToYear() {
+      const value = calendarYear.value.trim()
+      if (/^\d{1,4}$/.test(value)) {
+        const year = Math.min(today().getFullYear(), Math.max(1, Number(value)))
+        moveCalendar(addMonths(calendarDate, 12 * (year - calendarDate.getFullYear())))
+      } else {
+        calendarYear.value = String(calendarDate.getFullYear())
+      }
+    }
+
+    calendarYear.addEventListener('input', () => {
+      if (calendarYear.value.length === 4) jumpToYear()
+    })
+    calendarYear.addEventListener('change', jumpToYear)
+    calendarYear.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return
+      event.preventDefault()
+      jumpToYear()
+      showCalendarMonths(false)
+      focusCalendarDay()
+    })
+
+    calendarMonths.addEventListener('click', event => {
+      const button = event.target.closest('button')
+      if (!button || button.disabled) return
+      showCalendarMonths(false)
+      moveCalendar(addMonths(calendarDate, Number(button.dataset.value) - calendarDate.getMonth()), true)
+    })
+
+    calendarDays.addEventListener('click', event => {
+      const button = event.target.closest('button')
+      if (!button || button.disabled) return
+      selectedDate = localDate(calendarDate.getFullYear(), calendarDate.getMonth(), Number(button.dataset.value))
+      renderSelectedDate()
+      dateErrorMessage('')
+      closeCalendar(true)
+    })
+
+    calendarDays.addEventListener('keydown', event => {
+      const offsets = {
+        ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7,
+        Home: -calendarDate.getDay(), End: 6 - calendarDate.getDay()
+      }
+      let nextDate
+      if (Object.hasOwn(offsets, event.key)) {
+        nextDate = localDate(calendarDate.getFullYear(), calendarDate.getMonth(), calendarDate.getDate() + offsets[event.key])
+      } else if (event.key === 'PageUp' || event.key === 'PageDown') {
+        const count = event.shiftKey ? 12 : 1
+        nextDate = addMonths(calendarDate, event.key === 'PageUp' ? -count : count)
+      } else {
+        return
+      }
+      event.preventDefault()
+      moveCalendar(nextDate, true)
+    })
+
+    renderSelectedDate()
+
+    function renderClock() {
+      const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+      let values
+      let status = 'Enter your date of birth to start the clock.'
+      if (birthday) {
+        const target = addMonths(birthday, lifespan * 12)
+        if (mode === 'lived') {
+          values = birthday <= now ? duration(birthday, now) : [0, 0, 0, 0, 0, 0]
+          status = 'Live since ' + dateFormat.format(birthday)
+        } else if (target > now) {
+          values = duration(now, target)
+          status = 'Counting down to age ' + lifespan
+        } else {
+          values = [0, 0, 0, 0, 0, 0]
+          status = 'You’ve reached the end of this estimate.'
+        }
+      }
+
+      units.dataset.empty = String(!values)
+      numbers.forEach((number, index) => {
+        const value = values ? String(values[index]).padStart(2, '0') : '–'
+        if (number.textContent !== value) number.textContent = value
+      })
+      if (clockStatus.textContent !== status) clockStatus.textContent = status
+    }
+
+    function renderMode(animate = false) {
+      modes.dataset.mode = mode
+      modeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.modeButton === mode)))
+      clockTitle.textContent = mode === 'left' ? 'Estimated time left' : 'Time you’ve lived'
+      renderClock()
+      if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        units.animate([{ opacity: .4, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' })
+      }
+    }
+
+    modeButtons.forEach(button => button.addEventListener('click', () => {
+      const nextMode = button.dataset.modeButton
+      if (mode === nextMode) return
+      mode = nextMode
+      saveSetting('mode', mode)
+      renderMode(true)
+    }))
+
+    function dateErrorMessage(message) {
+      dateError.textContent = message
+      dateError.hidden = !message
+      if (message) dateTrigger.setAttribute('aria-invalid', 'true')
+      else dateTrigger.removeAttribute('aria-invalid')
+    }
+
+    function openClock() {
+      entry.inert = true
+      hero.hidden = false
+      window.scrollTo(0, 0)
+      heroTitle.focus({ preventScroll: true })
+
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !hero.animate) {
+        entry.hidden = true
+        return
+      }
+
+      const exit = entry.animate([
+        { opacity: 1, filter: 'blur(0px)' },
+        { opacity: 0, filter: 'blur(9px)' }
+      ], { duration: 260, easing: 'ease-in', fill: 'forwards' })
+      hero.animate([
+        { opacity: 0, filter: 'blur(12px)' },
+        { opacity: 1, filter: 'blur(0px)' }
+      ], { delay: 90, duration: 490, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' })
+      exit.finished.catch(() => {}).finally(() => {
+        entry.hidden = true
+        exit.cancel()
+      })
+    }
+
+    dateForm.addEventListener('submit', event => {
+      event.preventDefault()
+      if (!hero.hidden) return
+      if (!selectedDate) {
+        dateErrorMessage('Choose your date of birth.')
+        if (calendar.hidden) dateTrigger.focus()
+        else focusCalendarDay()
+        return
+      }
+      birthday = selectedDate
+      saveSetting('birthday', isoDate(birthday))
+      closeCalendar()
+      dateErrorMessage('')
+      renderClock()
+      openClock()
+    })
+
+    function updateThemeLabel() {
+      const label = root.dataset.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+      theme.setAttribute('aria-label', label)
+      theme.title = label
+    }
+
+    let themeTransition
+    updateThemeLabel()
+    theme.addEventListener('click', () => {
+      if (themeTransition) return
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark'
+      const apply = () => {
+        root.dataset.theme = next
+        updateThemeLabel()
+      }
+      if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        apply()
+        return
+      }
+      const { left, top, width, height } = theme.getBoundingClientRect()
+      const x = left + width / 2
+      const y = top + height / 2
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+      const transition = document.startViewTransition(apply)
+      themeTransition = transition
+      transition.ready.then(() => {
+        root.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] }, {
+          duration: 720, easing: 'cubic-bezier(.65, 0, .22, 1)', pseudoElement: '::view-transition-new(root)'
+        })
+      }).catch(() => {})
+      transition.finished.catch(() => {}).finally(() => { themeTransition = null })
+    })
+
+    renderMode()
+    function tick() {
+      renderClock()
+      setTimeout(tick, 1000 - Date.now() % 1000 + 12)
+    }
+    setTimeout(tick, 1000 - Date.now() % 1000 + 12)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) renderClock() })
+    window.addEventListener('pageshow', renderClock)
+  </script>
+</body>
+</html>
