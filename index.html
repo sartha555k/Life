@@ -100,7 +100,8 @@
       font: 700 1.15rem/1.2 var(--sans);
       letter-spacing: -.025em;
     }
-    .theme {
+    .header-controls { display: flex; align-items: center; gap: .5rem; }
+    .theme, .sound {
       width: 46px;
       height: 46px;
       display: grid;
@@ -111,8 +112,11 @@
       background: var(--surface);
       transition: background-color .2s, border-color .2s;
     }
-    .theme:hover, .date-trigger:hover { border-color: var(--accent); }
-    .theme:hover { background: var(--soft); }
+    .theme:hover, .sound:hover, .date-trigger:hover { border-color: var(--accent); }
+    .theme:hover, .sound:hover { background: var(--soft); }
+    .sound { width: 44px; height: 44px; color: var(--muted); }
+    .sound[aria-pressed=true] { color: var(--accent); }
+    .sound[aria-pressed=false] .speaker-on, .sound[aria-pressed=true] .speaker-off { display: none; }
     .moon { display: var(--moon-display); }
     .sun { display: var(--sun-display); }
     .shell { display: grid; width: min(100% - 48px, 900px); margin: 0 auto; }
@@ -482,10 +486,16 @@
 <body>
   <header class="site-header">
     <div class="wordmark">The Life Clock</div>
-    <button class="theme" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">
-      <svg class="moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20.8 14.5A9.1 9.1 0 0 1 9.5 3.2a9.1 9.1 0 1 0 11.3 11.3Z" stroke-linejoin="round"/></svg>
-      <svg class="sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4" stroke-linecap="round"/></svg>
-    </button>
+    <div class="header-controls">
+      <button class="sound" type="button" aria-label="Clock sound" aria-pressed="false" title="Turn clock sound on" hidden>
+        <svg class="speaker-off" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Zm5 5 5 5m0-5-5 5"/></svg>
+        <svg class="speaker-on" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Zm4.5 4a4.3 4.3 0 0 1 0 6m2.8-8.8a8.2 8.2 0 0 1 0 11.6"/></svg>
+      </button>
+      <button class="theme" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg class="moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20.8 14.5A9.1 9.1 0 0 1 9.5 3.2a9.1 9.1 0 1 0 11.3 11.3Z" stroke-linejoin="round"/></svg>
+        <svg class="sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4" stroke-linecap="round"/></svg>
+      </button>
+    </div>
   </header>
 
   <main class="shell">
@@ -586,6 +596,8 @@
   <script>
     const root = document.documentElement
     const theme = document.querySelector('.theme')
+    const sound = document.querySelector('.sound')
+    const ClockAudioContext = window.AudioContext ?? window.webkitAudioContext
     const header = document.querySelector('.site-header')
     const shell = document.querySelector('.shell')
     let themeReveal
@@ -992,6 +1004,7 @@
       themeReveal?.animation.finish()
       entry.inert = true
       hero.hidden = false
+      sound.hidden = !ClockAudioContext
       requestAnimationFrame(tick)
       if (animate) heroTitle.focus({ preventScroll: true })
 
@@ -1031,6 +1044,77 @@
       renderClock()
       openClock()
     })
+
+    let clockAudio
+    let soundEnabled = false
+    let soundRequest = 0
+    let lastSoundSecond
+
+    function createTickBuffer(context, frequency) {
+      const length = Math.ceil(context.sampleRate * .06)
+      const buffer = context.createBuffer(1, length, context.sampleRate)
+      const samples = buffer.getChannelData(0)
+      let lowNoise = 0
+
+      for (let index = 0; index < length; index++) {
+        const time = index / context.sampleRate
+        const noise = Math.random() * 2 - 1
+        lowNoise += .18 * (noise - lowNoise)
+        const impact = (noise - lowNoise) * .3 * Math.exp(-time / .0035)
+        const resonance = Math.sin(2 * Math.PI * frequency * time) * .34 * Math.exp(-time / .011)
+        const overtone = Math.sin(2 * Math.PI * frequency * 1.65 * time) * .1 * Math.exp(-time / .006)
+        const attack = Math.min(1, time / .0012)
+        const release = Math.min(1, (length - 1 - index) / (context.sampleRate * .006))
+        samples[index] = attack * release * (impact + resonance + overtone)
+      }
+
+      return buffer
+    }
+
+    function setClockSound(enabled) {
+      soundEnabled = enabled
+      setClockAttribute(sound, 'aria-pressed', String(enabled))
+      setClockAttribute(sound, 'title', enabled ? 'Turn clock sound off' : 'Turn clock sound on')
+      if (clockAudio) {
+        const { context, gain } = clockAudio
+        gain.gain.setValueAtTime(enabled ? .16 : 0, context.currentTime)
+      }
+      if (enabled) lastSoundSecond = Math.floor(Date.now() / 1000)
+    }
+
+    sound.addEventListener('click', async () => {
+      const request = ++soundRequest
+      if (soundEnabled) {
+        setClockSound(false)
+        return
+      }
+
+      try {
+        if (!clockAudio) {
+          const context = new ClockAudioContext()
+          const gain = context.createGain()
+          gain.connect(context.destination)
+          const ticks = [createTickBuffer(context, 1220), createTickBuffer(context, 955)]
+          clockAudio = { context, gain, ticks }
+        }
+        setClockSound(true)
+        await clockAudio.context.resume()
+      } catch {
+        if (request === soundRequest) setClockSound(false)
+      }
+    })
+
+    function playClockTick(now) {
+      if (!soundEnabled || clockAudio.context.state !== 'running' || (mode === 'left' && now >= targetDate)) return
+      const second = Math.floor(now / 1000)
+      if (second === lastSoundSecond) return
+      lastSoundSecond = second
+      const { context, gain, ticks } = clockAudio
+      const source = context.createBufferSource()
+      source.buffer = ticks[second % ticks.length]
+      source.connect(gain)
+      source.start()
+    }
 
     function updateThemeLabel() {
       const label = root.dataset.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
@@ -1082,7 +1166,9 @@
       const copies = new Map(Array.from(shell.querySelectorAll(clockSelector), (element, index) => [element, copiedNodes[index]]))
       layoutCopy.querySelector('.calendar').remove()
       layoutCopy.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'))
-      curtain.append(header.cloneNode(true), layoutCopy)
+      const headerCopy = header.cloneNode(true)
+      copies.set(sound, headerCopy.querySelector('.sound'))
+      curtain.append(headerCopy, layoutCopy)
       document.body.append(curtain)
 
       const animation = curtain.animate({
@@ -1099,6 +1185,7 @@
     let lastSecond
     function tick() {
       const now = Date.now()
+      playClockTick(now)
       const second = mode === 'left' ? Math.ceil(now / 1000) : Math.floor(now / 1000)
       if (second !== lastSecond) {
         lastSecond = second
