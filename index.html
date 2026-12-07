@@ -5,6 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A personal clock for the time you’ve lived and the time you imagine ahead.">
   <title>The Life Clock</title>
+  <script>
+    function readSetting(key) {
+      try { return localStorage.getItem('life-clock:' + key) } catch { return null }
+    }
+
+    // Construct civil dates without the Date constructor’s special handling of years 1–99.
+    function localDate(year, month, day) {
+      const date = new Date(0)
+      date.setFullYear(year, month, day)
+      date.setHours(0, 0, 0, 0)
+      return date
+    }
+
+    function parseBirthday(value) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return null
+      const [year, month, day] = value.split('-').map(Number)
+      const date = localDate(year, month - 1, day)
+      return year > 0 && date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null
+    }
+
+    const storedBirthday = parseBirthday(readSetting('birthday'))
+    const savedBirthday = storedBirthday && storedBirthday <= new Date() ? storedBirthday : null
+    if (savedBirthday) document.documentElement.dataset.resumeClock = ''
+  </script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600;700&display=swap">
   <style>
     :root, .theme-curtain[data-theme=light] {
@@ -44,7 +68,7 @@
     }
 
     *, *::before, *::after { box-sizing: border-box; }
-    [hidden] { display: none !important; }
+    [hidden], :root[data-resume-clock] .entry { display: none !important; }
     html { overflow: hidden; background: var(--paper); }
     body, .theme-curtain {
       min-width: 0;
@@ -596,28 +620,9 @@
     const monthFormat = new Intl.DateTimeFormat('en', { month: 'long' })
     const shortMonthFormat = new Intl.DateTimeFormat('en', { month: 'short' })
 
-    function readSetting(key) {
-      try { return localStorage.getItem('life-clock:' + key) } catch { return null }
-    }
-
     function saveSetting(key, value) {
       try { localStorage.setItem('life-clock:' + key, value) }
       catch { document.querySelector('#privacy').textContent = 'This browser is blocking local storage.' }
-    }
-
-    // Construct civil dates without the Date constructor’s special handling of years 1–99.
-    function localDate(year, month, day) {
-      const date = new Date(0)
-      date.setFullYear(year, month, day)
-      date.setHours(0, 0, 0, 0)
-      return date
-    }
-
-    function parseBirthday(value) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return null
-      const [year, month, day] = value.split('-').map(Number)
-      const date = localDate(year, month - 1, day)
-      return year > 0 && date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null
     }
 
     function isoDate(date) {
@@ -651,7 +656,11 @@
       let days = dayIndex(end) - dayIndex(anchor)
       const remainder = new Date(anchor)
       if (days) remainder.setDate(anchor.getDate() + days)
-      if (remainder > end) remainder.setDate(anchor.getDate() + --days)
+      if (remainder > end) {
+        days -= 1
+        remainder.setTime(anchor.getTime())
+        if (days) remainder.setDate(anchor.getDate() + days)
+      }
 
       const seconds = Math.floor((end - remainder) / 1000)
       return [Math.floor(months / 12), months % 12, days, Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
@@ -662,10 +671,9 @@
       return localDate(now.getFullYear(), now.getMonth(), now.getDate())
     }
 
-    let birthday = null
-    let targetDate = null
-    const savedBirthday = parseBirthday(readSetting('birthday'))
-    let selectedDate = savedBirthday && savedBirthday <= today() ? savedBirthday : null
+    let birthday = savedBirthday
+    let targetDate = birthday ? addMonths(birthday, lifespan * 12) : null
+    let selectedDate = birthday
     let calendarDate
     let calendarOpensBelow
     let mode = readSetting('mode') === 'left' ? 'left' : 'lived'
@@ -980,14 +988,14 @@
       else dateTrigger.removeAttribute('aria-invalid')
     }
 
-    function openClock() {
+    function openClock(animate = true) {
       themeReveal?.animation.finish()
       entry.inert = true
       hero.hidden = false
       requestAnimationFrame(tick)
-      heroTitle.focus({ preventScroll: true })
+      if (animate) heroTitle.focus({ preventScroll: true })
 
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !hero.animate) {
+      if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches || !hero.animate) {
         entry.hidden = true
         return
       }
@@ -1088,7 +1096,6 @@
       })
     })
 
-    renderMode()
     let lastSecond
     function tick() {
       const now = Date.now()
@@ -1101,6 +1108,9 @@
       }
       requestAnimationFrame(tick)
     }
+    renderMode()
+    if (birthday) openClock(false)
+    delete root.dataset.resumeClock
     window.addEventListener('pageshow', () => renderClock())
   </script>
 </body>
