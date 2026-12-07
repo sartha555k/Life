@@ -7,8 +7,10 @@
   <title>The Life Clock</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600;700&display=swap">
   <style>
-    :root {
+    :root, .theme-curtain[data-theme=light] {
       color-scheme: light;
+      --moon-display: block;
+      --sun-display: none;
       --paper: #f7f5f4;
       --surface: #fdfbfa;
       --panel: #f2edf5;
@@ -24,8 +26,10 @@
       --sans: 'DM Sans', system-ui, sans-serif;
     }
 
-    :root[data-theme=dark] {
+    :root[data-theme=dark], .theme-curtain[data-theme=dark] {
       color-scheme: dark;
+      --moon-display: none;
+      --sun-display: block;
       --paper: #1b1520;
       --surface: #241b2a;
       --panel: #2b2033;
@@ -42,7 +46,7 @@
     *, *::before, *::after { box-sizing: border-box; }
     [hidden] { display: none !important; }
     html { overflow: hidden; background: var(--paper); }
-    body {
+    body, .theme-curtain {
       min-width: 0;
       display: grid;
       grid-template-rows: auto minmax(0, 1fr);
@@ -85,7 +89,8 @@
     }
     .theme:hover, .date-trigger:hover { border-color: var(--accent); }
     .theme:hover { background: var(--soft); }
-    [data-theme=dark] .moon, [data-theme=light] .sun { display: none; }
+    .moon { display: var(--moon-display); }
+    .sun { display: var(--sun-display); }
     .shell { display: grid; width: min(100% - 48px, 900px); margin: 0 auto; }
     .entry, .hero { grid-area: 1 / 1; align-self: center; min-width: 0; }
     .intro { margin: 0 auto clamp(.65rem, 2.4dvh, 1.6rem); text-align: center; }
@@ -388,9 +393,14 @@
       white-space: nowrap;
     }
 
-    ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-    ::view-transition-new(root) { z-index: 2; }
-    ::view-transition-old(root) { z-index: 1; }
+    .theme-curtain {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      background-color: var(--paper);
+      clip-path: circle(0 at 100% 0);
+    }
 
     @media (max-width: 680px) {
       .site-header, .shell { width: calc(100% - 32px); }
@@ -553,6 +563,9 @@
   <script>
     const root = document.documentElement
     const theme = document.querySelector('.theme')
+    const header = document.querySelector('.site-header')
+    const shell = document.querySelector('.shell')
+    let themeReveal
     const modes = document.querySelector('.modes')
     const modeButtons = [...document.querySelectorAll('[data-mode-button]')]
     const units = document.querySelector('.units')
@@ -928,25 +941,25 @@
         }
       }
 
-      units.dataset.empty = String(!values)
+      setClockAttribute(units, 'data-empty', String(!values))
       numbers.forEach((number, index) => {
         const value = values ? String(values[index]).padStart(2, '0') : '–'
-        if (number.textContent !== value) number.textContent = value
+        setClockText(number, value)
       })
-      if (clockStatus.textContent !== status) clockStatus.textContent = status
+      setClockText(clockStatus, status)
       renderMilliseconds(now.getTime())
     }
 
     function renderMilliseconds(now) {
       const elapsed = mode === 'left' ? targetDate - now : now - birthday
       const value = birthday ? String(Math.max(0, elapsed) % 1000).padStart(3, '0') : '–'
-      if (milliseconds.textContent !== value) milliseconds.textContent = value
+      setClockText(milliseconds, value)
     }
 
     function renderMode(animate = false) {
-      modes.dataset.mode = mode
-      modeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.modeButton === mode)))
-      clockTitle.textContent = mode === 'left' ? 'Estimated time left' : 'Time you’ve lived'
+      setClockAttribute(modes, 'data-mode', mode)
+      modeButtons.forEach(button => setClockAttribute(button, 'aria-pressed', String(button.dataset.modeButton === mode)))
+      setClockText(clockTitle, mode === 'left' ? 'Estimated time left' : 'Time you’ve lived')
       renderClock()
       if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         units.animate([{ opacity: .4, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' })
@@ -969,6 +982,7 @@
     }
 
     function openClock() {
+      themeReveal?.animation.finish()
       entry.inert = true
       hero.hidden = false
       requestAnimationFrame(tick)
@@ -1017,31 +1031,62 @@
       theme.title = label
     }
 
-    let themeTransition
+    function setClockText(element, value) {
+      if (element.textContent === value) return
+      element.textContent = value
+      const copy = themeReveal?.copies.get(element)
+      if (copy) copy.textContent = value
+    }
+
+    function setClockAttribute(element, name, value) {
+      if (element.getAttribute(name) === value) return
+      element.setAttribute(name, value)
+      themeReveal?.copies.get(element)?.setAttribute(name, value)
+    }
+
     updateThemeLabel()
     theme.addEventListener('click', () => {
-      if (themeTransition) return
+      if (themeReveal) return
       const next = root.dataset.theme === 'dark' ? 'light' : 'dark'
       const apply = () => {
         root.dataset.theme = next
         updateThemeLabel()
       }
-      if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!theme.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
         apply()
         return
       }
+
+      closeCalendar()
       const { left, top, width, height } = theme.getBoundingClientRect()
       const x = left + width / 2
       const y = top + height / 2
       const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
-      const transition = document.startViewTransition(apply)
-      themeTransition = transition
-      transition.ready.then(() => {
-        root.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] }, {
-          duration: 720, easing: 'cubic-bezier(.65, 0, .22, 1)', pseudoElement: '::view-transition-new(root)'
-        })
-      }).catch(() => {})
-      transition.finished.catch(() => {}).finally(() => { themeTransition = null })
+      const curtain = document.createElement('div')
+      curtain.className = 'theme-curtain'
+      curtain.dataset.theme = next
+      curtain.setAttribute('aria-hidden', 'true')
+      curtain.inert = true
+
+      // Both palettes use live text during the wipe. A page snapshot would hold the digits still.
+      const layoutCopy = shell.cloneNode(true)
+      const clockSelector = '.modes, [data-mode-button], #clock-title, .units, .number, #clock-status'
+      const copiedNodes = layoutCopy.querySelectorAll(clockSelector)
+      const copies = new Map(Array.from(shell.querySelectorAll(clockSelector), (element, index) => [element, copiedNodes[index]]))
+      layoutCopy.querySelector('.calendar').remove()
+      layoutCopy.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'))
+      curtain.append(header.cloneNode(true), layoutCopy)
+      document.body.append(curtain)
+
+      const animation = curtain.animate({
+        clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)']
+      }, { duration: 720, easing: 'cubic-bezier(.65, 0, .22, 1)', fill: 'forwards' })
+      themeReveal = { animation, copies }
+      animation.finished.catch(() => {}).finally(() => {
+        apply()
+        curtain.remove()
+        themeReveal = null
+      })
     })
 
     renderMode()
