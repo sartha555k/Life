@@ -41,10 +41,14 @@
 
     *, *::before, *::after { box-sizing: border-box; }
     [hidden] { display: none !important; }
-    html { background: var(--paper); }
+    html { overflow: hidden; background: var(--paper); }
     body {
       min-width: 0;
-      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
       margin: 0;
       background: radial-gradient(circle, var(--dot) .8px, transparent 1px) center / 21px 21px;
       color: var(--ink);
@@ -61,7 +65,7 @@
       justify-content: space-between;
       width: min(100% - 64px, 1296px);
       margin-inline: auto;
-      min-height: 82px;
+      min-height: clamp(50px, 9dvh, 82px);
       border-bottom: 1px solid var(--line);
     }
     .wordmark {
@@ -83,23 +87,23 @@
     .theme:hover { background: var(--soft); }
     [data-theme=dark] .moon, [data-theme=light] .sun { display: none; }
     .shell { display: grid; width: min(100% - 48px, 900px); margin: 0 auto; }
-    .entry, .hero { grid-area: 1 / 1; align-self: start; }
-    .intro { margin: clamp(2.5rem, 6vh, 4.1rem) auto 2.05rem; text-align: center; }
-    .emblem { width: min(100%, 234px); margin: 0 auto .65rem; color: var(--accent); }
+    .entry, .hero { grid-area: 1 / 1; align-self: center; min-width: 0; }
+    .intro { margin: 0 auto clamp(.65rem, 2.4dvh, 1.6rem); text-align: center; }
+    .emblem { width: min(100%, 234px, 25dvh); margin: 0 auto .35rem; color: var(--accent); }
     h1 {
       margin: 0;
-      font: 500 clamp(3.65rem, 8vw, 6rem)/.98 var(--serif);
+      font: 500 clamp(2.35rem, min(8vw, 11dvh), 6rem)/.98 var(--serif);
       letter-spacing: -.035em;
       text-wrap: balance;
     }
     h1 em { color: var(--accent); font-weight: 500; white-space: nowrap; }
-    .intro p { margin: 1rem auto 0; color: var(--muted); text-wrap: pretty; }
+    .intro p { margin: .55rem auto 0; color: var(--muted); text-wrap: pretty; }
     .modes {
       position: relative;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       width: min(100%, 324px);
-      margin: 0 auto 1.5rem;
+      margin: 0 auto clamp(.55rem, 2dvh, 1.35rem);
       padding: 4px;
       background: var(--panel);
       border: 1px solid var(--line);
@@ -149,28 +153,40 @@
     }
     .clock::before { top: 12px; left: 12px; border-top: 1px solid var(--accent); border-left: 1px solid var(--accent); border-radius: 4px 0 0; }
     .clock::after { bottom: 12px; right: 12px; border-bottom: 1px solid var(--accent); border-right: 1px solid var(--accent); border-radius: 0 0 4px; }
-    .clock-header { padding: 1.25rem 1.25rem 0; text-align: center; }
-    .clock-header h2 { margin: 0; font: 600 1.75rem/1.15 var(--serif); }
-    .units { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 1rem 1.75rem 1.45rem; }
-    .unit { display: flex; flex-direction: column; align-items: center; padding: 0 .2rem .38rem; }
-    .unit + .unit { border-left: 1px solid var(--line); }
+    .clock-header { padding: clamp(.45rem, 1.6dvh, 1.1rem) .8rem 0; text-align: center; }
+    .clock-header h2 { margin: 0; font: 600 clamp(1.3rem, 3.3dvh, 1.75rem)/1.15 var(--serif); }
+    .units {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      margin: .3rem clamp(.55rem, 3vw, 1.75rem) .4rem;
+    }
+    .unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      grid-column: span 2;
+      padding: clamp(.22rem, 1dvh, .65rem) .1rem;
+    }
+    .unit:nth-child(n+4) { grid-column: span 3; border-top: 1px solid var(--line); }
+    .unit:is(:nth-child(2), :nth-child(3), :nth-child(5), :nth-child(7)) { border-left: 1px solid var(--line); }
     .number {
       display: block;
       color: var(--ink);
-      font: 600 clamp(2.2rem, 6.15vw, 4.85rem)/1 var(--serif);
+      font: 600 clamp(1.75rem, min(10vw, 6.25dvh), 3.8rem)/1 var(--serif);
       font-variant-numeric: lining-nums tabular-nums;
       letter-spacing: -.035em;
     }
     .unit:last-child .number { color: var(--accent); }
     .units[data-empty=true] .number { color: var(--accent); opacity: .64; }
-    .unit-label { margin-top: .5rem; color: var(--muted); font-size: .875rem; font-weight: 600; }
+    .unit-label { margin-top: .12rem; color: var(--muted); font-size: .875rem; font-weight: 600; }
     .clock-foot {
       display: flex;
       align-items: center;
       justify-content: center;
       gap: .55rem;
-      min-height: 45px;
-      padding: .55rem 1.65rem;
+      min-height: 34px;
+      padding: .32rem .7rem;
       border-top: 1px solid var(--line);
       background: var(--panel);
       color: var(--muted);
@@ -180,7 +196,7 @@
     .clock-foot svg { color: var(--accent); }
     .entry {
       width: min(100%, 535px);
-      margin: clamp(2.5rem, 12vh, 7rem) auto 0;
+      margin: 0 auto;
       text-align: center;
     }
     .entry-card {
@@ -205,7 +221,7 @@
     .date-form { max-width: 330px; margin-inline: auto; text-align: left; }
     .date-label { display: block; margin-bottom: .4rem; font-size: .875rem; font-weight: 700; }
     .date-controls { display: flex; flex-wrap: wrap; gap: .55rem; }
-    .hero { padding-bottom: 2rem; }
+    .hero { width: min(100%, 680px); justify-self: center; padding-block: .35rem; }
     .hero h1:focus { outline: none; }
     .date-trigger {
       display: flex;
@@ -273,7 +289,6 @@
       border: 1px solid var(--line);
       background: var(--paper);
       color: var(--ink);
-      caret-color: var(--accent);
       font-size: .875rem;
       font-variant-numeric: tabular-nums;
       text-align: center;
@@ -287,7 +302,7 @@
       border: 1px solid var(--line);
       color: var(--accent);
     }
-    .calendar-month:hover, .calendar-nav:not(:disabled):hover,
+    .calendar-month:hover, .calendar-year:hover, .calendar-nav:not(:disabled):hover,
     .calendar-day:not(:disabled):hover, .month-option:not(:disabled):hover {
       background: var(--soft);
     }
@@ -315,16 +330,30 @@
       background: var(--panel);
       box-shadow: inset 0 0 0 1px var(--line);
     }
-    .calendar :is(.calendar-day, .month-option)[aria-pressed=true] {
+    .calendar :is(.calendar-day, .month-option, .year-option)[aria-pressed=true] {
       background: var(--accent);
       color: var(--accent-ink);
     }
     .calendar :focus-visible { outline-offset: -2px; }
-    .calendar :is(.calendar-day, .month-option)[aria-pressed=true]:focus-visible {
+    .calendar :is(.calendar-day, .month-option, .year-option)[aria-pressed=true]:focus-visible {
       outline-color: var(--accent-ink);
     }
     .calendar-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; padding-top: .65rem; }
-    .month-option { min-height: 44px; padding: .25rem; font-size: .875rem; font-weight: 600; }
+    .month-option, .year-option { min-height: 42px; padding: .25rem; font-size: .875rem; font-weight: 600; }
+    .calendar-years {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      max-height: min(15rem, 38dvh, max(0px, calc(var(--calendar-space, 100dvh) - 96px)));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      gap: .2rem;
+      margin-top: .55rem;
+      padding: .15rem;
+      scrollbar-color: var(--accent) var(--panel);
+    }
+    .year-option { border: 0; border-radius: 7px; background: transparent; color: var(--ink); }
+    .year-option:hover { background: var(--soft); }
     .action {
       min-height: 45px;
       padding: .55rem .92rem;
@@ -344,8 +373,7 @@
       justify-content: center;
       align-items: center;
       gap: .5rem;
-      margin: 1.65rem 0 0;
-      padding-bottom: 1.35rem;
+      margin: clamp(.55rem, 2.3dvh, 1.25rem) 0 0;
       color: var(--muted);
       font-size: .8125rem;
       text-align: center;
@@ -365,20 +393,53 @@
     ::view-transition-old(root) { z-index: 1; }
 
     @media (max-width: 680px) {
-      .site-header { width: calc(100% - 36px); min-height: 66px; }
-      .shell { width: calc(100% - 36px); }
-      .intro { margin: 2.15rem auto 1.55rem; }
-      .intro p { max-width: 27rem; margin-top: .8rem; }
-      .modes { margin-bottom: 1.1rem; }
-      .units { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: .8rem 1.08rem 1.15rem; row-gap: .65rem; }
-      .unit:nth-child(4) { border-left: 0; }
-      .unit:nth-child(n+4) { padding-top: .55rem; border-top: 1px solid var(--line); }
-      .number { font-size: clamp(2.75rem, 12vw, 4.25rem); }
+      .site-header, .shell { width: calc(100% - 32px); }
+      .intro p { max-width: 25rem; }
     }
     @media (max-width: 350px) {
-      h1 { font-size: 3.05rem; }
-      .site-header, .shell { width: calc(100% - 24px); }
-      .clock-foot { padding-inline: 1rem; }
+      .site-header, .shell { width: calc(100% - 22px); }
+      .intro p { font-size: .9rem; }
+      .date-trigger { min-width: 8.25rem; }
+    }
+    @media (max-height: 610px) {
+      .theme { width: 40px; height: 40px; }
+      .emblem { width: min(32vw, 115px); margin-bottom: .2rem; }
+      .intro p { margin-top: .3rem; }
+      .entry-card { padding: clamp(.7rem, 3dvh, 1.45rem); }
+      .entry-icon { width: 40px; height: 40px; margin-bottom: .4rem; }
+      .entry h1 { font-size: clamp(2rem, min(8vw, 9dvh), 3rem); }
+      .entry-copy { margin: .45rem 0 .7rem; }
+    }
+    @media (max-height: 480px) and (min-width: 520px) {
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+        align-items: center;
+        column-gap: clamp(.7rem, 3vw, 2rem);
+        width: 100%;
+        max-width: 920px;
+      }
+      .intro { grid-row: span 2; margin: 0; }
+      .modes { margin-bottom: .45rem; }
+      .modes button { min-height: 34px; }
+      .entry-icon { display: none; }
+    }
+    @media (max-height: 520px) and (max-width: 519px) {
+      .emblem, .intro p, .entry-icon { display: none; }
+      .modes button { min-height: 34px; }
+      .unit { padding-block: .18rem; }
+      .unit-label { font-size: .75rem; }
+      .clock-foot { min-height: 30px; }
+    }
+    @media (max-height: 380px) {
+      .site-header { min-height: 46px; }
+      .intro { margin-bottom: .45rem; }
+      .modes button { min-height: 30px; }
+      .number { font-size: clamp(1.3rem, 6dvh, 1.65rem); }
+      .unit { padding-block: .12rem; }
+      .unit-label { font-size: .75rem; }
+      .clock-header h2 { font-size: 1.25rem; }
+      .clock-foot { min-height: 27px; padding-block: .2rem; font-size: .8rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -417,7 +478,7 @@
                 <span id="calendar-month-name">January</span>
                 <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
               </button>
-              <input class="calendar-year" id="calendar-year" type="text" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Calendar year" title="Jump to a year">
+              <button class="calendar-year" id="calendar-year" type="button" aria-controls="calendar-years" aria-expanded="false" aria-label="Choose year">2008</button>
               <div class="calendar-arrows">
                 <button class="calendar-nav" id="calendar-prev" type="button" aria-label="Previous month">
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 4.5-3.5 3.5 3.5 3.5"/></svg>
@@ -432,6 +493,7 @@
               <div class="calendar-days" id="calendar-days" role="group" aria-label="Days"></div>
             </div>
             <div class="calendar-months" id="calendar-months" role="group" aria-label="Choose a month" hidden></div>
+            <div class="calendar-years" id="calendar-years" role="group" aria-label="Choose a year" hidden></div>
           </div>
           <p id="date-error" class="form-error" role="alert" hidden></p>
         </form>
@@ -477,6 +539,7 @@
           <div class="unit"><span class="number">--</span><span class="unit-label">Hours</span></div>
           <div class="unit"><span class="number">--</span><span class="unit-label">Minutes</span></div>
           <div class="unit"><span class="number">--</span><span class="unit-label">Seconds</span></div>
+          <div class="unit"><span class="number">---</span><span class="unit-label">Milliseconds</span></div>
         </div>
         <div class="clock-foot">
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1 8h3.3l1.7-4 3.1 8 1.7-4H15" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -494,6 +557,7 @@
     const modeButtons = [...document.querySelectorAll('[data-mode-button]')]
     const units = document.querySelector('.units')
     const numbers = [...document.querySelectorAll('.number')]
+    const milliseconds = numbers.pop()
     const clockTitle = document.querySelector('#clock-title')
     const clockStatus = document.querySelector('#clock-status')
     const entry = document.querySelector('.entry')
@@ -513,6 +577,7 @@
     const dateView = document.querySelector('#calendar-date-view')
     const calendarDays = document.querySelector('#calendar-days')
     const calendarMonths = document.querySelector('#calendar-months')
+    const calendarYears = document.querySelector('#calendar-years')
     const lifespan = 70
     const dateFormat = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
     const dayFormat = new Intl.DateTimeFormat('en', { dateStyle: 'full' })
@@ -552,6 +617,7 @@
     }
 
     function addMonths(date, count) {
+      if (count === 0) return new Date(date)
       const target = localDate(date.getFullYear(), date.getMonth() + count, 1)
       const end = localDate(target.getFullYear(), target.getMonth() + 1, 0)
       target.setDate(Math.min(date.getDate(), end.getDate()))
@@ -572,7 +638,7 @@
 
       let days = dayIndex(end) - dayIndex(anchor)
       const remainder = new Date(anchor)
-      remainder.setDate(anchor.getDate() + days)
+      if (days) remainder.setDate(anchor.getDate() + days)
       if (remainder > end) remainder.setDate(anchor.getDate() + --days)
 
       const seconds = Math.floor((end - remainder) / 1000)
@@ -585,6 +651,7 @@
     }
 
     let birthday = null
+    let targetDate = null
     const savedBirthday = parseBirthday(readSetting('birthday'))
     let selectedDate = savedBirthday && savedBirthday <= today() ? savedBirthday : null
     let calendarDate
@@ -644,6 +711,7 @@
       const available = calendarOpensBelow ? below : above
 
       calendar.style.maxHeight = available + 'px'
+      calendar.style.setProperty('--calendar-space', available + 'px')
       calendar.style.top = (calendarOpensBelow ? belowTop : aboveBottom - Math.min(available, naturalHeight)) + 'px'
     }
 
@@ -665,7 +733,8 @@
       const last = localDate(year, month + 1, 0)
 
       calendarMonthName.textContent = monthFormat.format(first)
-      calendarYear.value = String(year)
+      calendarYear.textContent = String(year)
+      calendarYear.setAttribute('aria-label', 'Choose year, ' + year)
       previousMonth.disabled = year === 1 && month === 0
       nextMonth.disabled = localDate(year, month + 1, 1) > latest
 
@@ -696,11 +765,38 @@
       calendarDays.querySelector('[tabindex="0"]').focus()
     }
 
-    function showCalendarMonths(show) {
-      calendarMonth.setAttribute('aria-expanded', String(show))
-      calendarMonths.hidden = !show
-      dateView.hidden = show
+    function showCalendarView(view) {
+      calendarMonth.setAttribute('aria-expanded', String(view === 'months'))
+      calendarYear.setAttribute('aria-expanded', String(view === 'years'))
+      calendarMonths.hidden = view !== 'months'
+      calendarYears.hidden = view !== 'years'
+      dateView.hidden = view !== 'days'
       placeCalendar()
+    }
+
+    function focusYear(button) {
+      const active = calendarYears.querySelector('[tabindex="0"]')
+      if (active) active.tabIndex = -1
+      button.tabIndex = 0
+      calendarYears.scrollTop = button.offsetTop - (calendarYears.clientHeight - button.offsetHeight) / 2
+      button.focus({ preventScroll: true })
+    }
+
+    function openCalendarYears() {
+      const current = calendarDate.getFullYear()
+      const latest = today().getFullYear()
+      if (calendarYears.childElementCount !== latest) {
+        const years = document.createDocumentFragment()
+        for (let year = latest; year >= 1; year--) {
+          years.append(makeCalendarButton('year-option', year, year, String(year), false, false))
+        }
+        calendarYears.replaceChildren(years)
+      }
+      calendarYears.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false')
+      const selected = calendarYears.children[latest - current]
+      selected.setAttribute('aria-pressed', 'true')
+      showCalendarView('years')
+      focusYear(selected)
     }
 
     function closeCalendar(restoreFocus = false) {
@@ -721,7 +817,7 @@
         closeCalendar()
         return
       }
-      showCalendarMonths(false)
+      showCalendarView('days')
       calendar.hidden = false
       dateTrigger.setAttribute('aria-expanded', 'true')
       moveCalendar(selectedDate ?? localDate(2008, 0, 1), true)
@@ -739,12 +835,12 @@
 
     calendarMonth.addEventListener('click', () => {
       const show = calendarMonths.hidden
-      showCalendarMonths(show)
+      showCalendarView(show ? 'months' : 'days')
       if (show) calendarMonths.querySelector('[aria-pressed="true"]').focus()
     })
 
     function shiftMonth(count) {
-      showCalendarMonths(false)
+      showCalendarView('days')
       moveCalendar(addMonths(calendarDate, count))
     }
 
@@ -757,32 +853,33 @@
       if (nextMonth.disabled) focusCalendarDay()
     })
 
-    function jumpToYear() {
-      const value = calendarYear.value.trim()
-      if (/^\d{1,4}$/.test(value)) {
-        const year = Math.min(today().getFullYear(), Math.max(1, Number(value)))
-        moveCalendar(addMonths(calendarDate, 12 * (year - calendarDate.getFullYear())))
-      } else {
-        calendarYear.value = String(calendarDate.getFullYear())
-      }
-    }
-
-    calendarYear.addEventListener('input', () => {
-      if (calendarYear.value.length === 4) jumpToYear()
+    calendarYear.addEventListener('click', () => {
+      if (calendarYears.hidden) openCalendarYears()
+      else showCalendarView('days')
     })
-    calendarYear.addEventListener('change', jumpToYear)
-    calendarYear.addEventListener('keydown', event => {
-      if (event.key !== 'Enter') return
+
+    calendarYears.addEventListener('click', event => {
+      const button = event.target.closest('button')
+      if (!button) return
+      const year = Number(button.dataset.value)
+      showCalendarView('days')
+      moveCalendar(addMonths(calendarDate, 12 * (year - calendarDate.getFullYear())), true)
+    })
+
+    calendarYears.addEventListener('keydown', event => {
+      const button = event.target.closest('button')
+      const offsets = { ArrowLeft: 1, ArrowRight: -1, ArrowUp: 3, ArrowDown: -3, PageUp: 12, PageDown: -12 }
+      if (!button || !Object.hasOwn(offsets, event.key)) return
       event.preventDefault()
-      jumpToYear()
-      showCalendarMonths(false)
-      focusCalendarDay()
+      const latest = calendarYears.childElementCount
+      const year = Math.min(latest, Math.max(1, Number(button.dataset.value) + offsets[event.key]))
+      focusYear(calendarYears.children[latest - year])
     })
 
     calendarMonths.addEventListener('click', event => {
       const button = event.target.closest('button')
       if (!button || button.disabled) return
-      showCalendarMonths(false)
+      showCalendarView('days')
       moveCalendar(addMonths(calendarDate, Number(button.dataset.value) - calendarDate.getMonth()), true)
     })
 
@@ -815,17 +912,15 @@
 
     renderSelectedDate()
 
-    function renderClock() {
-      const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+    function renderClock(now = new Date()) {
       let values
       let status = 'Enter your date of birth to start the clock.'
       if (birthday) {
-        const target = addMonths(birthday, lifespan * 12)
         if (mode === 'lived') {
           values = birthday <= now ? duration(birthday, now) : [0, 0, 0, 0, 0, 0]
           status = 'Live since ' + dateFormat.format(birthday)
-        } else if (target > now) {
-          values = duration(now, target)
+        } else if (targetDate > now) {
+          values = duration(now, targetDate)
           status = 'Counting down to age ' + lifespan
         } else {
           values = [0, 0, 0, 0, 0, 0]
@@ -839,6 +934,13 @@
         if (number.textContent !== value) number.textContent = value
       })
       if (clockStatus.textContent !== status) clockStatus.textContent = status
+      renderMilliseconds(now.getTime())
+    }
+
+    function renderMilliseconds(now) {
+      const elapsed = mode === 'left' ? targetDate - now : now - birthday
+      const value = birthday ? String(Math.max(0, elapsed) % 1000).padStart(3, '0') : '–'
+      if (milliseconds.textContent !== value) milliseconds.textContent = value
     }
 
     function renderMode(animate = false) {
@@ -869,7 +971,7 @@
     function openClock() {
       entry.inert = true
       hero.hidden = false
-      window.scrollTo(0, 0)
+      requestAnimationFrame(tick)
       heroTitle.focus({ preventScroll: true })
 
       if (matchMedia('(prefers-reduced-motion: reduce)').matches || !hero.animate) {
@@ -901,6 +1003,7 @@
         return
       }
       birthday = selectedDate
+      targetDate = addMonths(birthday, lifespan * 12)
       saveSetting('birthday', isoDate(birthday))
       closeCalendar()
       dateErrorMessage('')
@@ -942,13 +1045,19 @@
     })
 
     renderMode()
+    let lastSecond
     function tick() {
-      renderClock()
-      setTimeout(tick, 1000 - Date.now() % 1000 + 12)
+      const now = Date.now()
+      const second = mode === 'left' ? Math.ceil(now / 1000) : Math.floor(now / 1000)
+      if (second !== lastSecond) {
+        lastSecond = second
+        renderClock(new Date(now))
+      } else {
+        renderMilliseconds(now)
+      }
+      requestAnimationFrame(tick)
     }
-    setTimeout(tick, 1000 - Date.now() % 1000 + 12)
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) renderClock() })
-    window.addEventListener('pageshow', renderClock)
+    window.addEventListener('pageshow', () => renderClock())
   </script>
 </body>
 </html>
